@@ -4,79 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>th0nk3000 · collider</title>
+<!-- optional pixel font; the page works without it -->
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
-:root{--g:#33ff33;--d:#0b3d0b;--bg:#050805}
+:root{--ink:#14110f;--paper:#fffdf6;--pink:#ff5fa2;--cyan:#3fc9f2;--yel:#ffd23f;--grn:#5bd778;--org:#ff8c42;--vio:#a173ff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--g);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:16px}
+body{margin:0;padding:14px 12px 40px;color:var(--ink);background-color:#9fe0d6;
+ background-image:conic-gradient(#b8ebe3 25%,transparent 0 50%,#b8ebe3 0 75%,transparent 0);background-size:6px 6px;
+ font:15px/1.35 Geneva,Verdana,Helvetica,sans-serif;-webkit-font-smoothing:none}
 main{max-width:720px;margin:0 auto}
-pre.logo{font-size:9px;line-height:1.1;overflow:hidden;margin:0 0 6px}
-h2{font-size:13px;margin:22px 0 8px;border-bottom:1px solid var(--g);padding-bottom:3px}
-button,select,input{font:inherit;color:var(--g);background:#000;border:1px solid var(--g);border-radius:0;padding:10px 12px;margin:0 6px 6px 0}
-button{cursor:pointer;text-transform:uppercase}
-button:active,button.on{background:var(--g);color:#000}
-button:disabled{opacity:.35}
-#go{width:100%;font-size:18px;padding:16px;letter-spacing:.3em}
+.pix{font-family:Silkscreen,"Courier New",monospace;text-transform:uppercase;letter-spacing:.04em}
+.win{background:var(--paper);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);margin:0 0 18px;border-radius:4px}
+.tb{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-bottom:2px solid var(--ink);
+ background:repeating-linear-gradient(0deg,var(--ink) 0 1px,var(--c) 1px 4px)}
+.tb .cb{width:14px;height:14px;border:2px solid var(--ink);background:var(--paper)}
+.tb b{background:var(--c);padding:1px 10px;border:2px solid var(--ink);font-size:11px;margin:0 auto}
+.tb .sp{width:14px}
+.bd{padding:12px}
+.hd{display:flex;gap:12px;align-items:center}
+.ic{display:inline-block;line-height:0}
+.ic svg{width:24px;height:24px}
+.ic.big svg{width:56px;height:56px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;margin:0 8px 8px 0;font:inherit;font-weight:bold;
+ color:var(--ink);background:var(--c,#fff);border:2px solid var(--ink);border-radius:8px;box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+.btn:active,.btn.on{transform:translate(3px,3px);box-shadow:none}
+.btn:disabled{opacity:.4;box-shadow:none;transform:none;cursor:default}
+#go{width:100%;min-height:68px;justify-content:center;font-size:24px;letter-spacing:.35em;margin:0 0 6px}
+#go .ic svg{width:36px;height:36px}
 input[type=file]{display:none}
-input[type=number]{width:110px}
-input[type=checkbox]{margin:0 6px 0 0;padding:0}
-label{display:inline-block;margin-right:12px}
-canvas{width:100%;height:100px;display:block;border:1px solid var(--g);background:#000}
-#log{background:#000;border:1px solid var(--d);padding:8px;height:130px;overflow:auto;margin:8px 0;white-space:pre-wrap;font-size:12px}
-progress{width:100%;height:14px;accent-color:var(--g)}
-audio{width:100%;margin:8px 0;filter:invert(1) hue-rotate(90deg)}
-a.dl{display:inline-block;border:1px solid var(--g);padding:10px 12px;color:var(--g);text-decoration:none;text-transform:uppercase}
-a.dl:active{background:var(--g);color:#000}
-small,footer{opacity:.65;font-size:11px}
-#desc{min-height:3em;margin:2px 0 8px}
-footer{margin-top:28px;border-top:1px solid var(--d);padding-top:8px}
-footer a{color:var(--g)}
+input[type=number],select{font:inherit;border:2px solid var(--ink);background:#fff;padding:8px;border-radius:4px;min-height:40px;color:var(--ink)}
+input[type=number]{width:100%}
+select{width:100%}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--pink);margin:0 8px 0 0;vertical-align:middle}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.f{flex:1 1 100px;display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:bold;text-transform:uppercase}
+.seg{display:flex;margin:10px 0 0}
+.seg button{flex:1;min-height:44px;font:inherit;font-weight:bold;color:var(--ink);background:#fff;border:2px solid var(--ink);margin-left:-2px;cursor:pointer}
+.seg button:first-child{margin-left:0;border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.seg button.on{background:var(--cyan)}
+.note{background:var(--yel);border:2px solid var(--ink);padding:8px 10px;margin:10px 0;min-height:3.6em;border-radius:4px}
+.chk{display:block;margin:6px 0;font-weight:bold}
+canvas{width:100%;height:100px;display:block;border:2px solid var(--ink);background:#fff;image-rendering:pixelated;border-radius:4px}
+#log{background:#fff;border:2px solid var(--ink);padding:8px;height:128px;overflow:auto;margin:8px 0;white-space:pre-wrap;
+ font:12px/1.35 Monaco,Menlo,Consolas,monospace;border-radius:4px}
+.pbar{height:22px;border:2px solid var(--ink);background:#fff;margin:10px 0;border-radius:4px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--pink) 0 6px,#fff 6px 12px);background-size:17px 17px;animation:bp .5s linear infinite}
+@keyframes bp{to{background-position:17px 0}}
+audio{width:100%;margin:10px 0}
+a.btn{text-decoration:none}
+small{opacity:.75;font-size:12px}
+footer{font-size:11px;opacity:.8;background:var(--paper);border:2px solid var(--ink);padding:8px 10px;border-radius:4px}
+footer a{color:var(--ink)}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<pre class="logo"> _   _     ___         _     _____  ___   ___   ___
-| |_| |__ / _ \ _ _   | |__ |__ / |/ _ \ / _ \ / _ \
-|  _| '  \ (_) | ' \  | / /  |_ \ | (_) | (_) | (_) |
- \__|_||_|\___/|_||_| |_\_\ |___/_|\___/ \___/ \___/</pre>
-<small>COLLIDER · REVERSE-ENGINEERED FROM AUDIO EASE 1995 · ALL PROCESSING HAPPENS IN YOUR BROWSER</small>
 
-<h2>[1] SOURCE</h2>
-<button type="button" onclick="fileIn.click()">Load audio</button>
-<input id="fileIn" type="file" accept="audio/*,.aif,.aiff,.wav">
-<button id="rec" type="button">● Rec</button>
+<header class="win"><div class="tb" style="--c:var(--vio)"><span class="cb"></span><b class="pix">about</b><span class="sp"></span></div>
+<div class="bd hd"><span class="ic big" data-ic="grains"></span>
+<div><div class="pix" style="font-size:24px;font-weight:700">th0nk3000</div>
+<small>granular collider · reverse-engineered from thOnk_0+2 · runs 100% in your browser</small></div></div></header>
+
+<section class="win"><div class="tb" style="--c:var(--pink)"><span class="cb"></span><b class="pix">1 · source</b><span class="sp"></span></div><div class="bd">
+<button class="btn" style="--c:var(--yel)" type="button" onclick="fileIn.click()"><i class="ic" data-ic="folder"></i><span>Load</span></button><input id="fileIn" type="file" accept="audio/*,.aif,.aiff,.wav"><button class="btn" id="rec" style="--c:#ffc2d9" type="button"><i class="ic" data-ic="rec"></i><span>Rec</span></button><button class="btn" id="pv" style="--c:var(--grn)" type="button" disabled><i class="ic" data-ic="play"></i><span>Play</span></button>
 <span id="recT"></span>
 <canvas id="srcC"></canvas>
+<small>Source is normalized to −0.3 dBFS on load.</small>
+</div></section>
 
-<h2>[2] SCORE</h2>
+<section class="win"><div class="tb" style="--c:var(--cyan)"><span class="cb"></span><b class="pix">2 · score</b><span class="sp"></span></div><div class="bd">
 <select id="score"></select>
-<div id="desc"><small></small></div>
-<select id="mode">
-<option value="2" selected>Cut (play at own pace, stop at length)</option>
-<option value="1">Stretch (whole score fits length)</option>
-<option value="0">Original (full score, up to 20 min)</option>
-</select>
-<label>LENGTH <input id="secs" type="number" min="5" max="1200" value="60"> s</label><br>
-<label>SEED <input id="seed" type="number" min="1" max="999999" placeholder="random"></label>
-<label>DENSITY <input id="dens" type="number" min="10" max="400" value="100"> %</label>
-<label>GAIN <input id="gain" type="number" min="-48" max="24" value="0"> dB</label><br>
-<label><input id="wrap" type="checkbox" checked>WRAP 16-BIT (authentic)</label>
-<label><input id="norm" type="checkbox">NORMALIZE (2 passes)</label>
-<div><small id="est"></small></div>
+<div class="note" id="desc"><small></small></div>
+<div class="seg" id="seg"><button type="button" data-m="2" id="mCut" class="on" title="Play the score at its own pace and stop at this length">60s</button><button type="button" data-m="1" title="Fit the whole score into this length">Stretch</button><button type="button" data-m="0" title="The score's own full length">Full</button></div>
+<div class="row">
+<label class="f" id="secsF">Seconds<input id="secs" type="number" min="5" max="1200" value="60"></label>
+<label class="f">Seed<input id="seed" type="number" min="1" max="999999" placeholder="random"></label>
+<label class="f">Density %<input id="dens" type="number" min="10" max="400" value="100"></label>
+<label class="f">Gain dB<input id="gain" type="number" min="-48" max="24" value="0"></label>
+</div>
+<label class="chk"><input id="wrap" type="checkbox" checked>Wrap 16-bit (authentic)</label>
+<label class="chk"><input id="norm" type="checkbox">Normalize output (2 passes)</label>
+<small id="est"></small>
+</div></section>
 
-<h2>[3] THONK</h2>
-<button id="go" type="button" disabled>T H O N K</button>
-<progress id="prog" value="0" max="1" hidden></progress>
-<button id="stop" type="button" hidden>Cancel</button>
+<section class="win"><div class="tb" style="--c:var(--yel)"><span class="cb"></span><b class="pix">3 · thonk</b><span class="sp"></span></div><div class="bd">
+<button class="btn" id="go" style="--c:var(--org)" type="button" disabled><i class="ic" data-ic="thonk"></i><span>Thonk</span></button>
+<div class="pbar" id="pbar" hidden><i id="pfill"></i></div>
+<button class="btn" id="stop" type="button" hidden>Cancel</button>
 <div id="log"></div>
+</div></section>
 
-<h2>[4] OUTPUT</h2>
+<section class="win"><div class="tb" style="--c:var(--grn)"><span class="cb"></span><b class="pix">4 · output</b><span class="sp"></span></div><div class="bd">
 <canvas id="outC" style="height:140px"></canvas>
 <audio id="player" controls hidden></audio>
 <p id="noPlay" hidden><small>Playback unavailable in this browser. Use download.</small></p>
-<a id="dl" class="dl" hidden>Download WAV</a>
+<a id="dl" class="btn" style="--c:var(--cyan)" hidden><i class="ic" data-ic="disk"></i><span>Download WAV</span></a>
+</div></section>
 
-<footer>Unofficial recreation of thOnk_0+2 © 1995–97 Arjen van der Schoot / Audio Ease. Interface after =cw4t7abs (antiorp).
+<footer>Unofficial recreation of thOnk_0+2 © 1995–97 Arjen van der Schoot / Audio Ease. Original interface by =cw4t7abs (antiorp).
+Pixel icons drawn for this page, in the spirit of early Macintosh iconography (Susan Kare).
 Open source: <a href="https://github.com/nagualcode/th0nk3000">github.com/nagualcode/th0nk3000</a> · Jardim Sonoro</footer>
 </main>
 
@@ -134,7 +162,6 @@ function gen(type,srcDur,seed,len){
     A=(v,t)=>S('a',v,t),Ar=(v,t)=>S('ar',v,t),D=(v,t)=>S('d',v,t),Dr=(v,t)=>S('dr',v,t),
     G=(v,t)=>S('g',v,t),Gr=(v,t)=>S('gr',v,t),SO=(v,t)=>S('so',v,t),SOr=(v,t)=>S('sor',v,t),
     B=(v,t)=>S('b',1+v,t),Br=(v,t)=>S('br',v,t),fm=(p,t,w)=>fml.set(p,t,w,++q),fmr=(v,t)=>S('fmr',v,t);
-  // SetDefaultValues
   gf(500,DEF);gfr(0,DEF);gl(DEF,500);glr(0,DEF);A(0.01,DEF);Ar(0,DEF);D(0.01,DEF);Dr(0,DEF);G(1,DEF);Gr(0,DEF);
   fm([0,0,0,0],DEF,[100,0,0,0]);fmr(0,DEF);SO(0,DEF);SOr(0,DEF);B(0,DEF);Br(0,DEF);
   let res=type;
@@ -231,13 +258,12 @@ function gen(type,srcDur,seed,len){
   if(len.mode===1)total=len.secs;else if(len.mode===2)total=Math.min(len.secs,native);
   const hard=len.mode!==0;
   if(len.mode===1){const k=total/native;
-    for(const key in L)if(key!=='fmr'||true)for(const p of L[key].p)if(p.t<DEF)p.t*=k;
+    for(const key in L)for(const p of L[key].p)if(p.t<DEF)p.t*=k;
     for(const n of fml.n)if(n.t<DEF)n.t*=k}
   for(const key in L)L[key].fin();fml.fin();
   return{L,fm:fml,total,hard,res};
 }
 
-// cosine envelopes (MakeCosineAttack/Decay, 1000 entries)
 const ATT=new Int32Array(1000),DEC=new Int32Array(1000);
 for(let i=0;i<1000;i++){const c=Math.cos((2*i)/2000*3.1415926536);ATT[i]=T16(-(16384*c-16384));DEC[i]=T16(16383*c+16384)}
 
@@ -341,6 +367,21 @@ onmessage=e=>{
 };
 }
 
+/* ================= PIXEL ICONS (original 12×12 drawings) ================= */
+const PAL={k:"#14110f",w:"#fff",r:"#ff3b5c",y:"#ffd23f",b:"#3a6df0",g:"#3ccf6a",p:"#ff5fa2",o:"#ff8c42",c:"#3fc9f2",v:"#a173ff"};
+const IC={
+play:["............",".kk.........",".kgkk.......",".kgggkk.....",".kgggggkk...",".kgggggggkk.",".kgggggggkk.",".kgggggkk...",".kgggkk.....",".kgkk.......",".kk.........","............"],
+stop:["............",".kkkkkkkkkk.",".krrrrrrrrk.",".krrrrrrrrk.",".krrrrrrrrk.",".krrrrrrrrk.",".krrrrrrrrk.",".krrrrrrrrk.",".krrrrrrrrk.",".kkkkkkkkkk.","............","............"],
+rec:["....kkkk....","..kkrrrrkk..",".krrrrrrrrk.",".krrwwrrrrk.","krrrwwrrrrrk","krrrrrrrrrrk","krrrrrrrrrrk","krrrrrrrrrrk",".krrrrrrrrk.",".krrrrrrrrk.","..kkrrrrkk..","....kkkk...."],
+folder:["............",".kkkk.......",".kyyykkkkkk.",".kyyyyyyyyk.",".kyyyyyyyyk.",".kooooooook.",".kooooooook.",".kooooooook.",".kkkkkkkkkk.","............","............","............"],
+thonk:[".....kk.....",".....kk.....","..k..yy..k..","...kkyykk...","kkkyyyyyykkk",".kyyyyyyyyk.","..kyyyyyyk..",".kyyyyyyyyk.","kkkyyyyyykkk","...kkyykk...","..k..yy..k..",".....kk....."],
+disk:[".kkkkkkkkkk.",".kbbkkkkbbk.",".kbbkwwkbbk.",".kbbkkkkbbk.",".kbbbbbbbbk.",".kbwwwwwwbk.",".kbwkkkkwbk.",".kbwwwwwwbk.",".kbwkkkkwbk.",".kbwwwwwwbk.",".kkkkkkkkkk.","............"],
+grains:["............","..c...p.....",".....y...g..",".o.......c..","...g...o....",".p....y...c.","......p.....",".y...c....o.","....o...g...",".c......p...","...g..y.....","............"]};
+function icon(n){const m=IC[n];let s='<svg viewBox="0 0 12 12" shape-rendering="crispEdges">';
+  m.forEach((row,y)=>[...row].forEach((ch,x)=>{if(PAL[ch])s+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+PAL[ch]+'"/>'}));return s+"</svg>"}
+document.querySelectorAll("[data-ic]").forEach(el=>el.innerHTML=icon(el.dataset.ic));
+function setBtn(b,ic,txt){b.firstElementChild.innerHTML=icon(ic);b.lastElementChild.textContent=txt}
+
 /* ================= MAIN THREAD ================= */
 const $=id=>document.getElementById(id);
 const NAMES=["Classic Flowing","Classic Hectic","Pentathon","Shepard","Dis","Octaves Stretch (1 min)","Octaves Stretch (5 min)","Plain Stretch (1 min)","Plain Stretch (5 min)","Flash","Slack","ztochazt!k = akadem!k wank"];
@@ -359,18 +400,22 @@ const DESC=[
 "Picks one of the scores at random on every Thonk."];
 const NATIVE=[1200,1200,1200,1200,1200,60,300,60,300,1200,1200,1200];
 NAMES.forEach((s,i)=>$("score").add(new Option((i+1)+" · "+s,i)));
-let ctx=null,pcm=null,sr=44100,worker=null,outURL=null,peaks=null,peakCols=0;
+let ctx=null,pcm=null,sr=44100,worker=null,outURL=null,peaks=null,peakCols=0,srcPk=null,lenMode=2;
 
 function log(s){const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight}
 function getCtx(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC()}return ctx}
 function updateUI(){
-  const sc=+$("score").value,m=+$("mode").value,s=+$("secs").value||60,nat=NATIVE[sc];
+  const sc=+$("score").value,s=+$("secs").value||60,nat=NATIVE[sc];
   $("desc").firstChild.textContent=DESC[sc];
-  const T=m===0?nat:m===1?s:Math.min(s,nat),mb=(T*sr*4/1048576)|0;
-  $("secs").disabled=m===0;
+  $("mCut").textContent=s+"s";
+  const T=lenMode===0?nat:lenMode===1?s:Math.min(s,nat),mb=(T*sr*4/1048576)|0;
+  $("secsF").hidden=lenMode===0;
   $("est").textContent="OUTPUT ≈ "+T+" s · 16-BIT STEREO @ "+sr+" Hz ≈ "+mb+" MB"+(mb>150?" · HEAVY: MAY FAIL ON PHONES":"");
 }
-["score","mode","secs"].forEach(i=>$(i).oninput=updateUI);updateUI();
+["score","secs"].forEach(i=>$(i).oninput=updateUI);
+document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{
+  lenMode=+b.dataset.m;document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b));updateUI()});
+updateUI();
 
 /* decoders (exact PCM + rate, like the original) */
 function parseWAV(ab){
@@ -407,6 +452,7 @@ function parseAIFF(ab){
   return{data:out,rate};
 }
 async function decode(ab,name){
+  stopPrev();
   log("DECODING "+name+" ...");
   let d=null;
   try{const tag=String.fromCharCode(...new Uint8Array(ab,0,4));
@@ -420,51 +466,83 @@ async function decode(ab,name){
     }catch(e){log("ERROR: cannot decode this file.");return}
   }
   if(d.data.length<d.rate*.05){log("ERROR: source too short.");return}
-  const p=new Int16Array(d.data.length);
-  for(let i=0;i<p.length;i++){const x=Math.round(d.data[i]*32768);p[i]=x>32767?32767:x<-32768?-32768:x}
+  let pk=0;for(let i=0;i<d.data.length;i++){const a=Math.abs(d.data[i]);if(a>pk)pk=a}
+  if(pk<1e-5){log("ERROR: source is silent.");return}
+  const k=0.966/pk,p=new Int16Array(d.data.length);
+  for(let i=0;i<p.length;i++){const x=Math.round(d.data[i]*k*32768);p[i]=x>32767?32767:x<-32768?-32768:x}
   pcm=p;sr=d.rate;
-  log("SOURCE OK · "+(pcm.length/sr).toFixed(2)+" s @ "+sr+" Hz · 16-bit mono");
-  drawSrc();$("go").disabled=false;updateUI();
+  log("SOURCE OK · "+(pcm.length/sr).toFixed(2)+" s @ "+sr+" Hz · mono 16-bit · NORMALIZED "+(20*Math.log10(k)>=0?"+":"")+(20*Math.log10(k)).toFixed(1)+" dB");
+  drawSrc();$("go").disabled=false;$("pv").disabled=false;updateUI();
 }
-$("fileIn").onchange=e=>{const f=e.target.files[0];if(f)f.arrayBuffer().then(ab=>decode(ab,f.name))};
+$("fileIn").onchange=e=>{const f=e.target.files[0];if(f)f.arrayBuffer().then(ab=>decode(ab,f.name));e.target.value=""};
+
+/* preview of the (normalized) source */
+let pv=null,pvT0=0,pvRAF=0;
+function stopPrev(){
+  if(pv){pv.onended=null;try{pv.stop()}catch(e){}pv=null}
+  cancelAnimationFrame(pvRAF);setBtn($("pv"),"play","Play");if(srcPk)redrawSrc();
+}
+function pvLoop(){if(!pv)return;redrawSrc(Math.min((getCtx().currentTime-pvT0)/(pcm.length/sr),1));pvRAF=requestAnimationFrame(pvLoop)}
+$("pv").onclick=()=>{
+  if(pv){stopPrev();return}
+  if(!pcm)return;
+  try{
+    const c=getCtx();c.resume&&c.resume();
+    const b=c.createBuffer(1,pcm.length,sr),ch=b.getChannelData(0);
+    for(let i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
+    pv=c.createBufferSource();pv.buffer=b;pv.connect(c.destination);pv.onended=stopPrev;
+    pvT0=c.currentTime;pv.start();setBtn($("pv"),"stop","Stop");pvLoop();
+  }catch(e){log("PREVIEW NOT AVAILABLE: "+(e.message||e));pv=null}
+};
 
 /* recording */
 let mr=null,rt=null,stream=null;
 $("rec").onclick=async()=>{
   if(mr){mr.stop();return}
-  if(!navigator.mediaDevices||!window.MediaRecorder){log("RECORDING NOT SUPPORTED HERE. USE LOAD AUDIO.");return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){log("RECORDING NOT SUPPORTED HERE. USE LOAD.");return}
+  stopPrev();
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){log("MIC DENIED.");return}
   const mt=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   const chunks=[];mr=new MediaRecorder(stream,mt?{mimeType:mt}:undefined);
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=async()=>{
-    clearInterval(rt);$("recT").textContent="";$("rec").classList.remove("on");$("rec").textContent="● Rec";
+    clearInterval(rt);$("recT").textContent="";$("rec").classList.remove("on");setBtn($("rec"),"rec","Rec");
     stream.getTracks().forEach(t=>t.stop());
     const blob=new Blob(chunks,{type:mr.mimeType});mr=null;
     decode(await blob.arrayBuffer(),"recording");
   };
   mr.start();getCtx().resume&&getCtx().resume();
-  const t0=Date.now();$("rec").classList.add("on");$("rec").textContent="■ Stop";
+  const t0=Date.now();$("rec").classList.add("on");setBtn($("rec"),"stop","Stop");
   rt=setInterval(()=>$("recT").textContent=((Date.now()-t0)/1000).toFixed(1)+" s",100);
 };
 
-/* waveforms */
+/* pixel waveforms */
 function fit(c){const d=devicePixelRatio||1,w=c.clientWidth*d,h=c.clientHeight*d;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;return[c.getContext("2d"),w,h]}
-function drawPeaks(c,pk,n,cursor){
-  const[x,w,h]=fit(c);x.fillStyle="#000";x.fillRect(0,0,w,h);x.fillStyle="#33ff33";
-  for(let i=0;i<n;i++){const a=Math.max(1,pk[i]*h*.5);x.fillRect((i/n)*w,h/2-a,Math.max(1,w/n),a*2)}
-  if(cursor!=null){x.fillStyle="#fff";x.fillRect(cursor*w,0,2,h)}
+function drawPeaks(c,pk,n,cursor,col){
+  const[x,w,h]=fit(c),u=Math.max(2,Math.round((devicePixelRatio||1)*3)),cols=Math.max(1,Math.floor(w/u));
+  x.fillStyle="#fff";x.fillRect(0,0,w,h);
+  x.fillStyle="#d9d9d9";for(let i=0;i<w;i+=u*2)x.fillRect(i,Math.round(h/2),u,Math.max(1,u>>1));
+  x.fillStyle=col;
+  for(let k=0;k<cols;k++){
+    const a0=Math.floor(k*n/cols),a1=Math.max(a0+1,Math.floor((k+1)*n/cols));let m=0;
+    for(let i=a0;i<a1&&i<n;i++)if(pk[i]>m)m=pk[i];
+    const a=Math.max(u,Math.round(m*h*.5/u)*u);
+    x.fillRect(k*u,Math.round(h/2-a),u-1,a*2);
+  }
+  if(cursor!=null){x.fillStyle="#14110f";x.fillRect(Math.round(cursor*cols)*u,0,u,h)}
 }
 function drawSrc(){
   const W=800,pk=new Float32Array(W),step=pcm.length/W;
   for(let i=0;i<W;i++){let m=0;const e=Math.min(pcm.length,((i+1)*step)|0),k=Math.max(1,(step/64)|0);for(let j=(i*step)|0;j<e;j+=k)m=Math.max(m,Math.abs(pcm[j]));pk[i]=m/32768}
-  const mx=Math.max(...pk,1e-6);for(let i=0;i<W;i++)pk[i]/=mx;drawPeaks($("srcC"),pk,W);
+  srcPk=pk;redrawSrc();
 }
-const redraw=c=>peaks&&drawPeaks($("outC"),peaks,peakCols,c);
+const redrawSrc=c=>srcPk&&drawPeaks($("srcC"),srcPk,srcPk.length,c,"#37b8e8");
+const redraw=c=>peaks&&drawPeaks($("outC"),peaks,peakCols,c,"#ff4f9a");
 function loop(){const p=$("player");redraw(p.duration?p.currentTime/p.duration:0);if(!p.paused)requestAnimationFrame(loop)}
 $("player").onplay=loop;$("player").onseeked=()=>{const p=$("player");redraw(p.duration?p.currentTime/p.duration:0)};
 $("outC").onclick=e=>{const p=$("player");if(!outURL||!p.duration)return;const r=$("outC").getBoundingClientRect();p.currentTime=(e.clientX-r.left)/r.width*p.duration};
-window.onresize=()=>{pcm&&drawSrc();redraw()};
+window.onresize=()=>{redrawSrc();redraw()};
+redraw();
 
 /* render */
 function wavHeader(frames,rate){
@@ -473,22 +551,24 @@ function wavHeader(frames,rate){
   s(0,"RIFF");v.setUint32(4,36+dl,true);s(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
   v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,dl,true);return b;
 }
-function busy(b){$("go").disabled=b;$("stop").hidden=!b;$("prog").hidden=!b;$("fileIn").disabled=b;$("rec").disabled=b}
+const setProg=v=>$("pfill").style.width=(v*100)+"%";
+function busy(b){$("go").disabled=b;$("stop").hidden=!b;$("pbar").hidden=!b;$("fileIn").disabled=b;$("rec").disabled=b;$("pv").disabled=b||!pcm}
 $("stop").onclick=()=>{if(worker){worker.terminate();worker=null}busy(false);log("CANCELLED.")};
 $("go").onclick=()=>{
   if(!pcm)return;
+  stopPrev();
   const sc=+$("score").value;
   let seed=parseInt($("seed").value,10);
   if(!(seed>=1&&seed<=999999))seed=Math.floor(Math.random()*999999)+1;
   const P={pcm:pcm.slice(),sr,score:sc,seed,wrap:$("wrap").checked,density:(+$("dens").value||100)/100,gainDb:+$("gain").value||0,
-    lenMode:+$("mode").value,lenSecs:+$("secs").value||60,normalize:$("norm").checked};
+    lenMode,lenSecs:+$("secs").value||60,normalize:$("norm").checked};
   const W=1200,chunks=[];let frames=0,colF=1,t0=performance.now();
   peaks=new Float32Array(W+8);peakCols=W;
   $("dl").hidden=true;$("player").hidden=true;$("noPlay").hidden=true;$("player").pause();
   if(outURL){URL.revokeObjectURL(outURL);outURL=null}
   redraw();
   log("THONK · "+NAMES[sc]+" · SEED "+seed+(P.wrap?" · WRAP":" · SOFT CLIP"));
-  busy(true);$("prog").value=0;
+  busy(true);setProg(0);
   const wurl=URL.createObjectURL(new Blob(["("+workerMain.toString()+")()"],{type:"text/javascript"}));
   worker=new Worker(wurl);
   worker.onerror=e=>{log("WORKER ERROR: "+(e.message||"unknown"));busy(false)};
@@ -498,7 +578,7 @@ $("go").onclick=()=>{
     else if(m.t==="chunk"){
       const a=new Int16Array(m.buf);chunks.push(a);frames+=a.length/2;
       for(let k=0;k<a.length;k+=16){const col=Math.min(W+7,Math.floor((m.at+(k>>1))/colF));const v=Math.max(Math.abs(a[k]),Math.abs(a[k+1]))/32768;if(v>peaks[col])peaks[col]=v}
-    }else if(m.t==="p"){$("prog").value=m.v;redraw()}
+    }else if(m.t==="p"){setProg(m.v);redraw()}
     else if(m.t==="done"){
       worker.terminate();worker=null;URL.revokeObjectURL(wurl);busy(false);
       log("DONE IN "+((performance.now()-t0)/1000).toFixed(1)+" s · "+(frames/sr).toFixed(1)+" s of audio");
