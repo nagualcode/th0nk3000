@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>th0nk3000 · collider</title>
+<style>
+:root{--g:#33ff33;--d:#0b3d0b;--bg:#050805}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--g);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:16px}
+main{max-width:720px;margin:0 auto}
+pre.logo{font-size:9px;line-height:1.1;overflow:hidden;margin:0 0 6px}
+h2{font-size:13px;margin:22px 0 8px;border-bottom:1px solid var(--g);padding-bottom:3px}
+button,select,input{font:inherit;color:var(--g);background:#000;border:1px solid var(--g);border-radius:0;padding:10px 12px;margin:0 6px 6px 0}
+button{cursor:pointer;text-transform:uppercase}
+button:active,button.on{background:var(--g);color:#000}
+button:disabled{opacity:.35}
+#go{width:100%;font-size:18px;padding:16px;letter-spacing:.3em}
+input[type=file]{display:none}
+input[type=number]{width:110px}
+input[type=checkbox]{margin:0 6px 0 0;padding:0}
+label{display:inline-block;margin-right:12px}
+canvas{width:100%;height:100px;display:block;border:1px solid var(--g);background:#000}
+#log{background:#000;border:1px solid var(--d);padding:8px;height:130px;overflow:auto;margin:8px 0;white-space:pre-wrap;font-size:12px}
+progress{width:100%;height:14px;accent-color:var(--g)}
+audio{width:100%;margin:8px 0;filter:invert(1) hue-rotate(90deg)}
+a.dl{display:inline-block;border:1px solid var(--g);padding:10px 12px;color:var(--g);text-decoration:none;text-transform:uppercase}
+a.dl:active{background:var(--g);color:#000}
+small,footer{opacity:.65;font-size:11px}
+#desc{min-height:3em;margin:2px 0 8px}
+footer{margin-top:28px;border-top:1px solid var(--d);padding-top:8px}
+footer a{color:var(--g)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<pre class="logo"> _   _     ___         _     _____  ___   ___   ___
+| |_| |__ / _ \ _ _   | |__ |__ / |/ _ \ / _ \ / _ \
+|  _| '  \ (_) | ' \  | / /  |_ \ | (_) | (_) | (_) |
+ \__|_||_|\___/|_||_| |_\_\ |___/_|\___/ \___/ \___/</pre>
+<small>COLLIDER · REVERSE-ENGINEERED FROM AUDIO EASE 1995 · ALL PROCESSING HAPPENS IN YOUR BROWSER</small>
+
+<h2>[1] SOURCE</h2>
+<button type="button" onclick="fileIn.click()">Load audio</button>
+<input id="fileIn" type="file" accept="audio/*,.aif,.aiff,.wav">
+<button id="rec" type="button">● Rec</button>
+<span id="recT"></span>
+<canvas id="srcC"></canvas>
+
+<h2>[2] SCORE</h2>
+<select id="score"></select>
+<div id="desc"><small></small></div>
+<select id="mode">
+<option value="2" selected>Cut (play at own pace, stop at length)</option>
+<option value="1">Stretch (whole score fits length)</option>
+<option value="0">Original (full score, up to 20 min)</option>
+</select>
+<label>LENGTH <input id="secs" type="number" min="5" max="1200" value="60"> s</label><br>
+<label>SEED <input id="seed" type="number" min="1" max="999999" placeholder="random"></label>
+<label>DENSITY <input id="dens" type="number" min="10" max="400" value="100"> %</label>
+<label>GAIN <input id="gain" type="number" min="-48" max="24" value="0"> dB</label><br>
+<label><input id="wrap" type="checkbox" checked>WRAP 16-BIT (authentic)</label>
+<label><input id="norm" type="checkbox">NORMALIZE (2 passes)</label>
+<div><small id="est"></small></div>
+
+<h2>[3] THONK</h2>
+<button id="go" type="button" disabled>T H O N K</button>
+<progress id="prog" value="0" max="1" hidden></progress>
+<button id="stop" type="button" hidden>Cancel</button>
+<div id="log"></div>
+
+<h2>[4] OUTPUT</h2>
+<canvas id="outC" style="height:140px"></canvas>
+<audio id="player" controls hidden></audio>
+<p id="noPlay" hidden><small>Playback unavailable in this browser. Use download.</small></p>
+<a id="dl" class="dl" hidden>Download WAV</a>
+
+<footer>Unofficial recreation of thOnk_0+2 © 1995–97 Arjen van der Schoot / Audio Ease. Interface after =cw4t7abs (antiorp).
+Open source: <a href="https://github.com/nagualcode/th0nk3000">github.com/nagualcode/th0nk3000</a> · Jardim Sonoro</footer>
+</main>
+
+<script>
+"use strict";
+/* ================= WORKER: port of engine.rs + score.rs ================= */
+function workerMain(){
+const STEP=0.01,MAXG=441000,RING=1<<20,MASK=RING-1,LOOK=1.0,FADE=0.03,SEEDMIX=0x54684f6e,DEF=1e9;
+const F=Math.fround;
+const I32=x=>x>2147483647?2147483647:x<-2147483648?-2147483648:Math.trunc(x)||0;
+const T16=x=>(I32(x)<<16)>>16;
+const SCALE=[-30,-28,-26,-23,-21,-18,-16,-14,-11,-9,-6,-4,-2,1,3,6,8,10,13,15,18,20,22];
+const NATIVE=[1200,1200,1200,1200,1200,60,300,60,300,1200,1200,0];
+
+class Rnd{
+  constructor(s){s=(s>>>0)%0x7fffffff;this.s=s===0?0x2f6b6f55:s}
+  r(){const x=this.s*16807,hi=Math.floor(x/2147483648);let y=x-hi*2147483648+hi;if(y>=2147483647)y-=2147483647;this.s=y;const v=(y<<16)>>16;return v===-32768?0:v}
+  f(){const a=this.r()/32768,b=this.r();return Math.abs((a+b)/32768)}
+  rand(n){const v=this.r()&0xffff;return Math.floor(v/Math.floor(65536/n))+1}
+}
+const cmp=(a,b)=>a.t<b.t?-1:a.t>b.t?1:b.q-a.q;
+const part=(arr,t)=>{let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;if(arr[m].t<t)lo=m+1;else hi=m}return lo>0?lo-1:0};
+class BP{
+  constructor(){this.p=[]}
+  set(v,t,q){this.p.push({t,v,q})}
+  fin(){this.p.sort(cmp)}
+  lin(t){const p=this.p;if(!p.length)return 0;if(t<p[0].t)return p[0].v;const i=part(p,t),a=p[i],n=p[i+1];if(!n)return a.v;let dt=n.t-a.t;if(dt===0)dt=0.01;return(t-a.t)/dt*(n.v-a.v)+a.v}
+  exp(t){const p=this.p;if(!p.length)return 0;if(t<p[0].t)return p[0].v;const i=part(p,t),a=p[i],v0=a.v===0?1e-4:a.v,n=p[i+1];if(!n)return v0;const v1=n.v===0?1e-4:n.v;let dt=n.t-a.t;if(dt===0)dt=0.01;const l0=Math.log(v0),l1=Math.log(v1);return Math.exp((t-a.t)/dt*(l1-l0)+l0)}
+}
+class FM{
+  constructor(){this.n=[]}
+  set(p,t,w,q){this.n.push({t,p,w:w.map(x=>(x<<16)>>16),q})}
+  fin(){this.n.sort(cmp)}
+  ev(t,rnd,rng){
+    const n=this.n;let p,w;
+    if(!n.length){p=[0,0,0,0];w=[100,0,0]}
+    else if(t<n[0].t){p=n[0].p;w=[0,1,2].map(k=>T16(n[0].w[k]))}
+    else{const i=part(n,t),a=n[i],b=n[i+1];
+      if(!b){p=a.p;w=[0,1,2].map(k=>T16(a.w[k]))}
+      else{let dt=b.t-a.t;if(dt===0)dt=0.01;const fr=(t-a.t)/dt;
+        p=[0,1,2,3].map(k=>fr*(b.p[k]-a.p[k])+a.p[k]);
+        w=[0,1,2].map(k=>{const dw=T16(b.w[k]-a.w[k]);return T16(fr*dw+a.w[k])})}}
+    const roll=T16(100*rng.f()),c1=w[0],c2=((w[0]+w[1])<<16)>>16,c3=((c2+w[2])<<16)>>16;
+    const v=roll<c1?0:roll<c2?1:roll<c3?2:3;
+    const r=rnd.lin(t);
+    return Math.pow(1.05946309434,p[v]+(r*rng.f()-0.5*r));
+  }
+}
+
+function gen(type,srcDur,seed,len){
+  const rng=new Rnd(seed),f=()=>rng.f();let q=0;
+  const L={};for(const k of ['gf','gfr','gl','glr','a','ar','d','dr','g','gr','so','sor','b','br','fmr'])L[k]=new BP;
+  const fml=new FM,S=(k,v,t)=>L[k].set(v,t,++q);
+  const gf=(v,t)=>S('gf',v,t),gfr=(v,t)=>S('gfr',v,t),gl=(t,v)=>S('gl',v,t),glr=(v,t)=>S('glr',v,t),
+    A=(v,t)=>S('a',v,t),Ar=(v,t)=>S('ar',v,t),D=(v,t)=>S('d',v,t),Dr=(v,t)=>S('dr',v,t),
+    G=(v,t)=>S('g',v,t),Gr=(v,t)=>S('gr',v,t),SO=(v,t)=>S('so',v,t),SOr=(v,t)=>S('sor',v,t),
+    B=(v,t)=>S('b',1+v,t),Br=(v,t)=>S('br',v,t),fm=(p,t,w)=>fml.set(p,t,w,++q),fmr=(v,t)=>S('fmr',v,t);
+  // SetDefaultValues
+  gf(500,DEF);gfr(0,DEF);gl(DEF,500);glr(0,DEF);A(0.01,DEF);Ar(0,DEF);D(0.01,DEF);Dr(0,DEF);G(1,DEF);Gr(0,DEF);
+  fm([0,0,0,0],DEF,[100,0,0,0]);fmr(0,DEF);SO(0,DEF);SOr(0,DEF);B(0,DEF);Br(0,DEF);
+  let res=type;
+  if(type===11)res=Math.min(rng.rand(11)-1,10);
+  let total=NATIVE[res];
+  const classic=s=>{
+    const dur=1200,src=srcDur;
+    for(let i=0;i<=s.l1;i++){
+      for(let j=0;j<2;j++){const x=T16(75*f());const t=dur*f();gf(x*x,t)}
+      let t=f(),v=f();gfr(500*v,dur*t);
+      t=f();v=f();gl(dur*t,Math.trunc(4000*v));
+      t=f();v=f();glr(500*v,dur*t);
+      t=f();v=f();B(3*v-1.5,dur*t);
+      t=f();v=f();Br(6*v,dur*t);
+    }
+    for(let i=0;i<=s.l2;i++){
+      const k=T16(20*f()+0.001);
+      let t=f(),v=f();SO((src-0.05)*v,dur*t);
+      t=f();v=f();SOr(k*k*v/1000,dur*t);
+      let p=F(100*f());
+      if(s.sq){p=F(p*f());if((Math.trunc(p)&1)!==0)p=F(100-p)}
+      t=f();const v2=f(),v1=f();
+      fm([18*v1+s.v1b,s.v2s*v2+s.v2o,0,0],dur*t,[Math.trunc(p),Math.trunc(F(100-p)),0,0]);
+      t=f();v=f();fmr(3*v,dur*t);
+    }
+    gf(s.tg,0);SO(0.1,0);gl(0,s.tl);A(0.1,0);Ar(0,0);D(0.1,0);Dr(0,0);G(s.tgain,15);Gr(0,0);
+  };
+  const C=(l1,l2,sq,v1b,v2o,v2s=12,tg=500,tl=200,tgain=0.03)=>({l1,l2,sq,v1b,v2o,v2s,tg,tl,tgain});
+  const base=(g,gln,glrv,a,gn)=>{gf(g,0);gfr(100,0);gl(0,gln);glr(glrv,0);A(a,0);Ar(0,0);D(a,0);Dr(0,0);G(gn,0);Gr(0,0)};
+  const dur=1200;
+  switch(res){
+    case 1:classic(C(600,600,false,-36,12));break;
+    case 0:classic(C(80,40,false,-36,12));break;
+    case 9:classic(C(2400,2400,true,-36,0));break;
+    case 10:classic(C(40,20,true,-24,12));break;
+    case 4:classic(C(133,66,false,-52,-12,20,1000,2000,0.02));break;
+    case 2:{
+      base(2000,2000,0,0.2,0.05);
+      const steps=150,note=i=>SCALE[Math.min(22,Math.max(0,i))];
+      let upper=rng.rand(10)+5,lower=rng.rand(5)+3,cd=4,t=0;
+      for(let i=0;i<=steps;i++){
+        t=F(2.5+(16*f()+t));
+        fm([note(upper),note(lower),0,0],t,[50,50,0,0]);
+        upper+=rng.rand(5)-3;if(upper<6||upper>19)upper=rng.rand(15)+5;
+        if(cd===0){cd=2;lower+=rng.rand(5)-3;if(lower<0||lower>12)lower=rng.rand(10);
+          const at=dur*f(),v=srcDur*f();SO(v,at)}else cd--;
+        fm([note(upper),note(lower),0,0],F(t+2.5),[50,50,0,0]);
+      }
+      SOr(0.1,0);fmr(0,0);B(0,0);Br(6,0);break}
+    case 3:{
+      base(2000,2000,0,0.1,0.1);
+      const w25=[25,25,25,25];
+      fm([24,25,26,24],0,w25);fm([0,25,26,24],5,w25);fm([-24,0,26,24],10,w25);
+      let low=-28,high=18,speed=F(1.3),t=15;const mid=-4;
+      const st=()=>F(F(speed*(rng.rand(3)+3))+t);
+      while(t<dur){
+        const r24=rng.rand(8),r23=rng.rand(8),r22=rng.rand(8),r21=rng.rand(8),r20=rng.rand(6),r19=rng.rand(6),r18=rng.rand(6),r17=rng.rand(6);
+        const lo24=F(low+r24),lo23=F(low+r23),lo22=F(low+r22),lo21=F(low+r21),hi17=F(high+r17);
+        let wv=[0,30,30,40];
+        fm([lo24,lo23,mid,hi17],t,wv);
+        const v20=F(high+r20);
+        fm([F(5+v20),lo23,mid,hi17],0.1+t,wv);
+        t=st();wv=[30,0,30,40];
+        fm([v20,lo23,lo22,mid],t,wv);
+        const v19=F(high+r19);
+        fm([v20,F(5+v19),lo22,mid],0.1+t,wv);
+        t=st();wv=[30,30,0,40];
+        fm([mid,v19,lo22,lo21],t,wv);
+        const v18=F(high+r18);
+        fm([mid,v19,F(5+v18),lo21],0.1+t,wv);
+        t=st();wv=[35,35,30,0];
+        fm([lo24,mid,v18,lo21],t,wv);
+        fm([lo24,mid,v18,F(5+hi17)],0.1+t,wv);
+        t=st();
+        low=F(low-1.5);high=F(high-1.5);speed=F(0.3+speed);
+      }
+      fmr(1,0);B(0,0);Br(8,0);SO(0.2,0);SO(srcDur-0.2,dur);SOr(0.1,0);break}
+    case 5:case 6:{
+      const d=res===5?60:300,brn=res===5?5:7;
+      base(3000,3000,100,0.05,0.05);
+      const nodes=I32(F(d)*0.125);
+      for(let i=0;i<nodes;i++){
+        let w=rng.rand(30);if(w&1)w=60-w;
+        const t=d*f();
+        fm([0,-24,12,0],t,[40,w,Math.trunc(F(50-w)),0]);fmr(0,0);
+      }
+      B(0,0);Br(brn,0);SO(0,0);SO(srcDur,d);SOr(0,0);break}
+    case 7:case 8:{
+      const d=res===7?60:300;
+      base(2500,2000,100,0.05,0.07);
+      const t=d*f();fm([0,0,0,0],t,[100,0,0,0]);fmr(0,0);B(0,0);Br(7,0);SO(0,0);SO(srcDur,d);SOr(0,0);break}
+  }
+  let native=NATIVE[res];total=native;
+  if(len.mode===1)total=len.secs;else if(len.mode===2)total=Math.min(len.secs,native);
+  const hard=len.mode!==0;
+  if(len.mode===1){const k=total/native;
+    for(const key in L)if(key!=='fmr'||true)for(const p of L[key].p)if(p.t<DEF)p.t*=k;
+    for(const n of fml.n)if(n.t<DEF)n.t*=k}
+  for(const key in L)L[key].fin();fml.fin();
+  return{L,fm:fml,total,hard,res};
+}
+
+// cosine envelopes (MakeCosineAttack/Decay, 1000 entries)
+const ATT=new Int32Array(1000),DEC=new Int32Array(1000);
+for(let i=0;i<1000;i++){const c=Math.cos((2*i)/2000*3.1415926536);ATT[i]=T16(-(16384*c-16384));DEC[i]=T16(16383*c+16384)}
+
+function run(P,emit,prog){
+  const sr=P.sr,data=P.pcm,tot=data.length;
+  const sc=gen(P.score,tot/sr,P.seed,{mode:P.lenMode,secs:P.lenSecs});
+  const L=sc.L,rl=new Int32Array(RING),rr=new Int32Array(RING);
+  const rng=new Rnd((P.seed^SEEDMIX)>>>0);
+  const density=P.density;
+  let schedT=0,grainT=0,acc=0,finished=false,base=0,readPos=0,clearedTo=-4,maxEnd=0;
+  const endPos=sc.hard?Math.trunc(sc.total*sr):null;
+  const rnd=(a,b,t)=>{const v=L[a].lin(t),r=L[b].lin(t);return v+(r*rng.f()-0.5*r)};
+  const cl=(x,a,b)=>x<a?a:x>b?b:x;
+
+  function put(t,jit){
+    const gl=I32(rnd('gl','glr',t)),a0=rnd('a','ar',t),d0=rnd('d','dr',t),g0=rnd('g','gr',t),fm0=sc.fm.ev(t,L.fmr,rng),b0=rnd('b','br',t),so0=rnd('so','sor',t);
+    let len=Math.min(Math.max(gl,0),MAXG);
+    const a=cl(a0,0,1);let d=cl(d0,0,1);const g=cl(g0,0,10000),fm=cl(fm0,1e-5,10000),b=cl(b0,0,2);
+    let onset=base+Math.max(I32(sr*t+jit),0);
+    if(onset<readPos+3)onset=readPos+3;
+    if(endPos!==null&&onset>=endPos)return;
+    len=Math.min(len,clearedTo+RING-onset-1);
+    if(len<=0||tot===0)return;
+    const readLen=I32(len*fm);
+    const so=Math.min(Math.max(I32(F(sr)*so0),0),Math.max(tot-readLen,0));
+    if(a+d>1)d=1-a;
+    const nAtt=Math.trunc(a*len),nDec=Math.trunc(d*len),susEnd=len-nDec,attStep=1000/nAtt,decStep=1000/nDec;
+    let env=0;
+    const half=b*0.5,pr=Math.sqrt(half),pl=Math.sqrt(1-half);
+    let pos=0;
+    for(let k=0;k<len;k++){
+      let s;
+      if(fm===1){const i=so+k;s=(i<0||i>=tot)?0:data[i]}
+      else{
+        const i=Math.trunc(pos),fr=pos-i;
+        const i0=so+i,i1=i0+1;
+        const s0=(i0<0||i0>=tot)?0:data[i0],s1=(i1<0||i1>=tot)?0:data[i1];
+        pos+=fm;s=T16(fr*(s1-s0)+s0);
+      }
+      if(k<nAtt){s=T16(s*g*(ATT[Math.min(Math.trunc(env),999)]/32767));env+=attStep;if(k+1===nAtt)env=0}
+      else if(k<susEnd){if(g!==1)s=T16(s*g)}
+      else{s=T16(s*g*(DEC[Math.min(Math.trunc(env),999)]/32767));env+=decStep}
+      const ix=(onset+k)&MASK;
+      rl[ix]+=T16(pl*s);rr[ix]+=T16(pr*s);
+    }
+    if(onset+len>maxEnd)maxEnd=onset+len;
+  }
+  function stepF(){
+    const t=schedT,jitter=L.gfr.lin(t);
+    let gf=Math.abs(L.gf.exp(t))*density;if(gf===0)gf=1e-5;
+    const period=1/gf;
+    acc+=gf*STEP;const n=Math.ceil(acc);
+    if(n>=1){
+      const now=(readPos-base)/sr;
+      if(grainT<now-LOOK)grainT=now;
+      let k=n;
+      while(k!==0){const j=jitter*rng.f()-0.5*jitter;put(grainT,j);grainT+=period;k--}
+      acc-=n;
+    }
+    schedT+=STEP;
+  }
+  function schedule(horizon){
+    while(!finished){
+      if(base+grainT*sr>=horizon)break;
+      if(schedT>sc.total){finished=true;break}
+      stepF();
+    }
+  }
+  const isFin=()=>endPos!==null?readPos>=endPos:(finished&&readPos>=maxEnd);
+
+  const gain=F(Math.pow(10,P.gainDb/20)),fade=FADE*sr,BLK=4096,CH=65536,wrap=P.wrap,scale=P.scale||1;
+  const ob=emit?new Int16Array(CH*2):null;let fill=0,at0=0,peak=0,blocks=0;
+  if(emit)postMessage({t:'info',est:Math.round(sc.total*sr)+1,sr,res:sc.res});
+  const flush=()=>{if(!fill)return;const o=ob.slice(0,fill*2);postMessage({t:'chunk',buf:o.buffer,at:at0},[o.buffer]);at0+=fill;fill=0};
+  const q16=x=>{x=Math.round(x*scale*32768);return x>32767?32767:x<-32768?-32768:x};
+  while(!isFin()){
+    schedule(readPos+BLK+LOOK*sr);
+    let n=BLK;if(endPos!==null)n=Math.min(n,Math.max(endPos-readPos,0));
+    for(let f=0;f<n;f++){
+      const ix=readPos&MASK;let l=rl[ix],r=rr[ix];
+      const g=endPos!==null?cl((endPos-readPos)/fade,0,1):1;
+      if(wrap){l=((l<<16)>>16)/32768*gain*g;r=((r<<16)>>16)/32768*gain*g}
+      else{l=Math.tanh(l/32768*gain)*g;r=Math.tanh(r/32768*gain)*g}
+      const m=Math.max(Math.abs(l),Math.abs(r));if(m>peak)peak=m;
+      if(ob){ob[2*fill]=q16(l);ob[2*fill+1]=q16(r);if(++fill===CH)flush()}
+      readPos++;
+      const upto=readPos-2;
+      while(clearedTo<upto){if(clearedTo>=0){const z=clearedTo&MASK;rl[z]=0;rr[z]=0}clearedTo++}
+    }
+    if(n===0)break;
+    if((++blocks&15)===0)prog(endPos!==null?Math.min(readPos/endPos,1):finished?1:Math.min(schedT/sc.total,1));
+  }
+  flush();
+  return peak;
+}
+onmessage=e=>{
+  const P=e.data;
+  if(P.normalize){const pk=run(P,null,v=>postMessage({t:'p',v:v*0.5}));P.scale=pk>0?0.966/pk:1}
+  run(P,true,v=>postMessage({t:'p',v:P.normalize?0.5+v*0.5:v}));
+  postMessage({t:'done'});
+};
+}
+
+/* ================= MAIN THREAD ================= */
+const $=id=>document.getElementById(id);
+const NAMES=["Classic Flowing","Classic Hectic","Pentathon","Shepard","Dis","Octaves Stretch (1 min)","Octaves Stretch (5 min)","Plain Stretch (1 min)","Plain Stretch (5 min)","Flash","Slack","ztochazt!k = akadem!k wank"];
+const DESC=[
+"Slowly evolving narrative mini-compositions. Try 10 seconds of hi-density fast paced input.",
+"Moves around fast. You can clip short events from the output for FX samples. Give it hot leveled audio.",
+"Two voice, brownian walk, pentatonic counterpoint. Feed it one note or a very short melody.",
+"Roger 'Shepard' invented circular pitch. This stream keeps going down in micro and macro pitch and in speed.",
+"Dark textures while moving all granular parameters around. Feed it not too fast paced audio.",
+"Fits the input to 1 minute, while octaves fade in and out. Direction and tonality are preserved.",
+"Fits the input to 5 minutes, while octaves fade in and out. Direction and tonality are preserved.",
+"Plain stretch to 1 minute only widens the image. A thick texture where no pitch shifting is applied.",
+"Plain stretch to 5 minutes only widens the image. A thick texture where no pitch shifting is applied.",
+"Derived from Classic Hectic, Flash really sprints through your input. It likes its breakfast hot and dense.",
+"Slack is not the hand of God. Slack is the way the wind swirls, and the dust settles, eons after God has passed by.",
+"Picks one of the scores at random on every Thonk."];
+const NATIVE=[1200,1200,1200,1200,1200,60,300,60,300,1200,1200,1200];
+NAMES.forEach((s,i)=>$("score").add(new Option((i+1)+" · "+s,i)));
+let ctx=null,pcm=null,sr=44100,worker=null,outURL=null,peaks=null,peakCols=0;
+
+function log(s){const l=$("log");l.textContent+=s+"\n";l.scrollTop=l.scrollHeight}
+function getCtx(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC()}return ctx}
+function updateUI(){
+  const sc=+$("score").value,m=+$("mode").value,s=+$("secs").value||60,nat=NATIVE[sc];
+  $("desc").firstChild.textContent=DESC[sc];
+  const T=m===0?nat:m===1?s:Math.min(s,nat),mb=(T*sr*4/1048576)|0;
+  $("secs").disabled=m===0;
+  $("est").textContent="OUTPUT ≈ "+T+" s · 16-BIT STEREO @ "+sr+" Hz ≈ "+mb+" MB"+(mb>150?" · HEAVY: MAY FAIL ON PHONES":"");
+}
+["score","mode","secs"].forEach(i=>$(i).oninput=updateUI);updateUI();
+
+/* decoders (exact PCM + rate, like the original) */
+function parseWAV(ab){
+  const d=new DataView(ab);let p=12,fmt,ch,rate,bits,ds=-1,dl=0;
+  while(p+8<=d.byteLength){
+    const id=d.getUint32(p),sz=d.getUint32(p+4,true),b=p+8;
+    if(id===0x666d7420){fmt=d.getUint16(b,true);ch=d.getUint16(b+2,true);rate=d.getUint32(b+4,true);bits=d.getUint16(b+14,true);if(fmt===0xFFFE)fmt=d.getUint16(b+24,true)}
+    if(id===0x64617461){ds=b;dl=Math.min(sz,d.byteLength-b)}
+    p=b+sz+(sz&1);
+  }
+  if(ds<0||!ch)throw 0;
+  const by=bits/8,fr=Math.floor(dl/(by*ch)),out=new Float32Array(fr);
+  for(let i=0;i<fr;i++){let s=0;for(let c=0;c<ch;c++){const q=ds+(i*ch+c)*by;
+    s+=fmt===3?d.getFloat32(q,true):by===1?(d.getUint8(q)-128)/128:by===2?d.getInt16(q,true)/32768:
+       by===3?(d.getUint8(q)|d.getUint8(q+1)<<8|d.getInt8(q+2)<<16)/8388608:d.getInt32(q,true)/2147483648}
+    out[i]=s/ch}
+  return{data:out,rate};
+}
+function parseAIFF(ab){
+  const d=new DataView(ab);let p=12,ch,fr,bits,rate,sd=-1;
+  while(p+8<=d.byteLength){
+    const id=d.getUint32(p),sz=d.getUint32(p+4),b=p+8;
+    if(id===0x434F4D4D){ch=d.getUint16(b);fr=d.getUint32(b+2);bits=d.getUint16(b+6);
+      const ex=d.getUint16(b+8)&0x7fff,hi=d.getUint32(b+10),lo=d.getUint32(b+14);
+      rate=Math.round((hi*4294967296+lo)/Math.pow(2,63)*Math.pow(2,ex-16383))}
+    if(id===0x53534E44)sd=b+8+d.getUint32(b);
+    p=b+sz+(sz&1);
+  }
+  if(sd<0||!ch)throw 0;
+  const by=bits/8,out=new Float32Array(fr);
+  for(let i=0;i<fr;i++){let s=0;for(let c=0;c<ch;c++){const q=sd+(i*ch+c)*by;
+    s+=by===1?d.getInt8(q)/128:by===2?d.getInt16(q)/32768:by===3?((d.getInt8(q)<<16)|(d.getUint8(q+1)<<8)|d.getUint8(q+2))/8388608:d.getInt32(q)/2147483648}
+    out[i]=s/ch}
+  return{data:out,rate};
+}
+async function decode(ab,name){
+  log("DECODING "+name+" ...");
+  let d=null;
+  try{const tag=String.fromCharCode(...new Uint8Array(ab,0,4));
+    if(tag==="RIFF")d=parseWAV(ab);else if(tag==="FORM")d=parseAIFF(ab)}catch(e){d=null}
+  if(!d){
+    try{
+      const buf=await new Promise((res,rej)=>getCtx().decodeAudioData(ab.slice(0),res,rej));
+      const m=new Float32Array(buf.length);
+      for(let c=0;c<buf.numberOfChannels;c++){const x=buf.getChannelData(c);for(let i=0;i<x.length;i++)m[i]+=x[i]/buf.numberOfChannels}
+      d={data:m,rate:buf.sampleRate};
+    }catch(e){log("ERROR: cannot decode this file.");return}
+  }
+  if(d.data.length<d.rate*.05){log("ERROR: source too short.");return}
+  const p=new Int16Array(d.data.length);
+  for(let i=0;i<p.length;i++){const x=Math.round(d.data[i]*32768);p[i]=x>32767?32767:x<-32768?-32768:x}
+  pcm=p;sr=d.rate;
+  log("SOURCE OK · "+(pcm.length/sr).toFixed(2)+" s @ "+sr+" Hz · 16-bit mono");
+  drawSrc();$("go").disabled=false;updateUI();
+}
+$("fileIn").onchange=e=>{const f=e.target.files[0];if(f)f.arrayBuffer().then(ab=>decode(ab,f.name))};
+
+/* recording */
+let mr=null,rt=null,stream=null;
+$("rec").onclick=async()=>{
+  if(mr){mr.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){log("RECORDING NOT SUPPORTED HERE. USE LOAD AUDIO.");return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){log("MIC DENIED.");return}
+  const mt=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  const chunks=[];mr=new MediaRecorder(stream,mt?{mimeType:mt}:undefined);
+  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  mr.onstop=async()=>{
+    clearInterval(rt);$("recT").textContent="";$("rec").classList.remove("on");$("rec").textContent="● Rec";
+    stream.getTracks().forEach(t=>t.stop());
+    const blob=new Blob(chunks,{type:mr.mimeType});mr=null;
+    decode(await blob.arrayBuffer(),"recording");
+  };
+  mr.start();getCtx().resume&&getCtx().resume();
+  const t0=Date.now();$("rec").classList.add("on");$("rec").textContent="■ Stop";
+  rt=setInterval(()=>$("recT").textContent=((Date.now()-t0)/1000).toFixed(1)+" s",100);
+};
+
+/* waveforms */
+function fit(c){const d=devicePixelRatio||1,w=c.clientWidth*d,h=c.clientHeight*d;if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;return[c.getContext("2d"),w,h]}
+function drawPeaks(c,pk,n,cursor){
+  const[x,w,h]=fit(c);x.fillStyle="#000";x.fillRect(0,0,w,h);x.fillStyle="#33ff33";
+  for(let i=0;i<n;i++){const a=Math.max(1,pk[i]*h*.5);x.fillRect((i/n)*w,h/2-a,Math.max(1,w/n),a*2)}
+  if(cursor!=null){x.fillStyle="#fff";x.fillRect(cursor*w,0,2,h)}
+}
+function drawSrc(){
+  const W=800,pk=new Float32Array(W),step=pcm.length/W;
+  for(let i=0;i<W;i++){let m=0;const e=Math.min(pcm.length,((i+1)*step)|0),k=Math.max(1,(step/64)|0);for(let j=(i*step)|0;j<e;j+=k)m=Math.max(m,Math.abs(pcm[j]));pk[i]=m/32768}
+  const mx=Math.max(...pk,1e-6);for(let i=0;i<W;i++)pk[i]/=mx;drawPeaks($("srcC"),pk,W);
+}
+const redraw=c=>peaks&&drawPeaks($("outC"),peaks,peakCols,c);
+function loop(){const p=$("player");redraw(p.duration?p.currentTime/p.duration:0);if(!p.paused)requestAnimationFrame(loop)}
+$("player").onplay=loop;$("player").onseeked=()=>{const p=$("player");redraw(p.duration?p.currentTime/p.duration:0)};
+$("outC").onclick=e=>{const p=$("player");if(!outURL||!p.duration)return;const r=$("outC").getBoundingClientRect();p.currentTime=(e.clientX-r.left)/r.width*p.duration};
+window.onresize=()=>{pcm&&drawSrc();redraw()};
+
+/* render */
+function wavHeader(frames,rate){
+  const b=new ArrayBuffer(44),v=new DataView(b),dl=frames*4;
+  const s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  s(0,"RIFF");v.setUint32(4,36+dl,true);s(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,dl,true);return b;
+}
+function busy(b){$("go").disabled=b;$("stop").hidden=!b;$("prog").hidden=!b;$("fileIn").disabled=b;$("rec").disabled=b}
+$("stop").onclick=()=>{if(worker){worker.terminate();worker=null}busy(false);log("CANCELLED.")};
+$("go").onclick=()=>{
+  if(!pcm)return;
+  const sc=+$("score").value;
+  let seed=parseInt($("seed").value,10);
+  if(!(seed>=1&&seed<=999999))seed=Math.floor(Math.random()*999999)+1;
+  const P={pcm:pcm.slice(),sr,score:sc,seed,wrap:$("wrap").checked,density:(+$("dens").value||100)/100,gainDb:+$("gain").value||0,
+    lenMode:+$("mode").value,lenSecs:+$("secs").value||60,normalize:$("norm").checked};
+  const W=1200,chunks=[];let frames=0,colF=1,t0=performance.now();
+  peaks=new Float32Array(W+8);peakCols=W;
+  $("dl").hidden=true;$("player").hidden=true;$("noPlay").hidden=true;$("player").pause();
+  if(outURL){URL.revokeObjectURL(outURL);outURL=null}
+  redraw();
+  log("THONK · "+NAMES[sc]+" · SEED "+seed+(P.wrap?" · WRAP":" · SOFT CLIP"));
+  busy(true);$("prog").value=0;
+  const wurl=URL.createObjectURL(new Blob(["("+workerMain.toString()+")()"],{type:"text/javascript"}));
+  worker=new Worker(wurl);
+  worker.onerror=e=>{log("WORKER ERROR: "+(e.message||"unknown"));busy(false)};
+  worker.onmessage=e=>{
+    const m=e.data;
+    if(m.t==="info"){colF=Math.max(1,m.est/W);if(sc===11)log("STOCHASTIC PICKED: "+NAMES[m.res])}
+    else if(m.t==="chunk"){
+      const a=new Int16Array(m.buf);chunks.push(a);frames+=a.length/2;
+      for(let k=0;k<a.length;k+=16){const col=Math.min(W+7,Math.floor((m.at+(k>>1))/colF));const v=Math.max(Math.abs(a[k]),Math.abs(a[k+1]))/32768;if(v>peaks[col])peaks[col]=v}
+    }else if(m.t==="p"){$("prog").value=m.v;redraw()}
+    else if(m.t==="done"){
+      worker.terminate();worker=null;URL.revokeObjectURL(wurl);busy(false);
+      log("DONE IN "+((performance.now()-t0)/1000).toFixed(1)+" s · "+(frames/sr).toFixed(1)+" s of audio");
+      peakCols=Math.min(W+8,Math.max(1,Math.ceil(frames/colF)));
+      const blob=new Blob([wavHeader(frames,sr),...chunks],{type:"audio/wav"});
+      outURL=URL.createObjectURL(blob);redraw(0);
+      const dl=$("dl");dl.href=outURL;dl.download="th0nk_"+(sc+1)+"_seed"+seed+".wav";dl.hidden=false;
+      const p=$("player");p.hidden=false;p.src=outURL;
+      p.onerror=()=>{p.hidden=true;$("noPlay").hidden=false};p.load();
+    }
+  };
+  worker.postMessage(P,[P.pcm.buffer]);
+};
+</script>
+</body>
+</html>
